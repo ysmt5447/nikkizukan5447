@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日記図鑑（名前・分類対応）</title>
+<link href="https://fonts.googleapis.com/css2?family=Rounded+Mplus+1c:wght@300;400;500;700&display=swap" rel="stylesheet" />
+<style>
+body { margin:0; font-family: "Rounded Mplus 1c", sans-serif; background: #f5f5f5; transition: background 0.5s ease; }
+header { padding: 20px; text-align: center; font-size: 1.8rem; font-weight: 600; color: #333; }
+#categoryFilter { margin: 0 auto 20px; display:block; padding:6px 12px; border-radius:12px; border:1px solid #ccc; }
+.grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:20px; padding:20px; max-width:900px; margin:auto; }
+.card { background:#fff; border-radius:22px; padding:14px; box-shadow:0 4px 12px rgba(0,0,0,0.08); cursor:pointer; transition: transform 0.2s; }
+.card:hover { transform: scale(1.02); }
+.card img { width:100%; border-radius:18px; }
+.card .name { margin-top:6px; font-weight:500; text-align:center; color:#333; }
+.modal-bg { position: fixed; inset:0; background: rgba(0,0,0,0.3); display:none; align-items:center; justify-content:center; padding:20px; }
+.modal { background: var(--modal-color, #fff); width:90%; max-width:600px; border-radius:26px; padding:24px; box-shadow:0 4px 20px rgba(0,0,0,0.25); max-height:90vh; overflow-y:auto; transition: background 0.5s ease; }
+.modal img { width:100%; border-radius:20px; margin-bottom:16px; }
+.modal h2 { margin-bottom:12px; text-align:center; }
+.close-btn { margin-top:10px; padding:10px 18px; background:#fff; border-radius:16px; display:inline-block; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.15); }
+</style>
+</head>
+<body>
+<header>日記図鑑</header>
+<select id="categoryFilter" onchange="applyFilter()"><option value="">すべて</option></select>
+<div id="grid" class="grid"></div>
+<div id="modal-bg" class="modal-bg">
+  <div id="modal" class="modal">
+    <div id="modal-content"></div>
+    <div class="close-btn" onclick="closeModal()">とじる</div>
+  </div>
+</div>
+<script>
+let items = [];
+
+async function loadData() {
+  const res = await fetch('data.json');
+  items = await res.json();
+  populateCategories();
+  render(items);
+}
+
+function populateCategories() {
+  const categories = [...new Set(items.map(i=>i.category))];
+  const filterSelect = document.getElementById('categoryFilter');
+  filterSelect.innerHTML = '<option value="">すべて</option>';
+  categories.forEach(cat=>{
+    const opt = document.createElement('option');
+    opt.value = cat; opt.textContent = cat;
+    filterSelect.appendChild(opt);
+  });
+}
+
+function render(displayItems) {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  displayItems.forEach(item=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<img src="${item.photo1}" alt=""><div class='name'>${item.name}</div>`;
+    card.onclick = ()=>openModal(item);
+    grid.appendChild(card);
+  });
+}
+
+function softColorExtraction(imgEl){
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+  canvas.width=imgEl.naturalWidth; canvas.height=imgEl.naturalHeight;
+  ctx.drawImage(imgEl,0,0);
+  const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  let r=0,g=0,b=0,count=0;
+  for(let i=0;i<data.length;i+=4*50){ r+=data[i]**1.2; g+=data[i+1]**1.2; b+=data[i+2]**1.2; count++; }
+  r=Math.pow(r/count,1/1.2); g=Math.pow(g/count,1/1.2); b=Math.pow(b/count,1/1.2);
+  r=r*0.7+255*0.3; g=g*0.7+255*0.3; b=b*0.7+255*0.3;
+  return `rgb(${r|0},${g|0},${b|0})`;
+}
+
+function openModal(item){
+  const modalBg=document.getElementById('modal-bg');
+  const modal=document.getElementById('modal');
+  const content=document.getElementById('modal-content');
+  content.innerHTML=`<h2>${item.name}</h2><img src="${item.photo1}"><p>${item.text1}</p><img src="${item.photo2}"><p>${item.text2}</p>`;
+  const img=new Image(); img.src=item.photo1; img.onload=()=>{ modal.style.setProperty('--modal-color',softColorExtraction(img)); };
+  modalBg.style.display='flex';
+}
+
+function closeModal(){ document.getElementById('modal-bg').style.display='none'; }
+
+function applyFilter(){
+  const selected=document.getElementById('categoryFilter').value;
+  const filtered=selected ? items.filter(i=>i.category===selected) : items;
+  render(filtered);
+}
+
+loadData();
+</script>
+</body>
+</html>
